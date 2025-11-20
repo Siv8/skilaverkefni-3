@@ -3,12 +3,48 @@ import * as cuisineModel from "../models/cuisineModel.js";
 import * as recipeModel from "../models/recipeModel.js";
 
 export async function getAllCuisines(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction
 ) {
   try {
-    const cuisines = await cuisineModel.getAllCuisines();
+    const pageRaw = req.query.page as string | undefined;
+    const limitRaw = req.query.limit as string | undefined;
+    const sortRaw = (req.query.sort as string | undefined) || "id";
+    const orderRaw = (req.query.order as string | undefined) || "asc";
+
+    const page = pageRaw ? Number(pageRaw) : 1;
+    const limit = limitRaw ? Number(limitRaw) : 10;
+
+    if (!Number.isInteger(page) || page < 1) {
+      return res.status(400).json({ error: "Invalid page number" });
+    }
+
+    if (!Number.isInteger(limit) || limit < 1) {
+      return res.status(400).json({ error: "Invalid limit value" });
+    }
+
+    const safeLimit = Math.min(limit, 100);
+    const offset = (page - 1) * safeLimit;
+
+  
+    const sort = sortRaw.toLowerCase();
+    const order = orderRaw.toLowerCase() === "desc" ? "DESC" : "ASC";
+
+    const allowedSort: Record<string, string> = {
+      id: "id",
+      name: "name",
+    };
+
+    const sortColumn = allowedSort[sort] ?? allowedSort.id;
+
+    const cuisines = await cuisineModel.getAllCuisines(
+      safeLimit,
+      offset,
+      sortColumn,
+      order
+    );
+
     res.json(cuisines);
   } catch (err) {
     next(err);
@@ -51,9 +87,47 @@ export async function getRecipesByCuisine(
       return res.status(400).json({ error: "Invalid cuisine ID" });
     }
 
-    const recipes = await recipeModel.getRecipesByCuisineId(id);
+    const pageRaw = req.query.page as string | undefined;
+    const limitRaw = req.query.limit as string | undefined;
+    const sortRaw = (req.query.sort as string | undefined) || "id";
+    const orderRaw = (req.query.order as string | undefined) || "asc";
 
- 
+    const page = pageRaw ? Number(pageRaw) : 1;
+    const limit = limitRaw ? Number(limitRaw) : 10;
+
+    if (!Number.isInteger(page) || page < 1) {
+      return res.status(400).json({ error: "Invalid page number" });
+    }
+
+    if (!Number.isInteger(limit) || limit < 1) {
+      return res.status(400).json({ error: "Invalid limit value" });
+    }
+
+    const safeLimit = Math.min(limit, 100);
+    const offset = (page - 1) * safeLimit;
+
+    const sort = sortRaw.toLowerCase();
+    const order: "ASC" | "DESC" =
+      orderRaw.toLowerCase() === "desc" ? "DESC" : "ASC";
+
+    const allowedSort: Record<string, string> = {
+      id: "r.id",
+      title: "r.title",
+      rating: "r.rating",
+      created_at: "r.created_at",
+      cook_time_minutes: "r.cook_time_minutes",
+    };
+
+    const sortColumn = allowedSort[sort] ?? allowedSort.id;
+
+    const recipes = await recipeModel.getRecipesByCuisineId(
+      id,
+      safeLimit,
+      offset,
+      sortColumn,
+      order
+    );
+
     return res.json(recipes);
   } catch (err) {
     next(err);
@@ -67,6 +141,14 @@ export async function createCuisine(
 ) {
   try {
     const { name } = req.body;
+
+     const existing = await cuisineModel.getCuisineByNameCaseInsensitive(name);
+    if (existing) {
+      return res.status(400).json({
+        error: "Cuisine already exists",
+        message: `Cuisine with name '${name}' already exists`,
+      });
+    }
 
     const cuisine = await cuisineModel.createCuisine(name);
 
@@ -96,6 +178,16 @@ export async function updateCuisine(
     }
 
     const { name } = req.body;
+
+     if (name) {
+      const existing = await cuisineModel.getCuisineByNameCaseInsensitive(name);
+      if (existing && existing.id !== id) {
+        return res.status(400).json({
+          error: "Cuisine already exists",
+          message: `Cuisine with name '${name}' already exists`,
+        });
+      }
+    }
 
     const updated = await cuisineModel.updateCuisine(id, name);
 

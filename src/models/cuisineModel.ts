@@ -5,12 +5,20 @@ export interface Cuisine {
   name: string;
 }
 
-export async function getAllCuisines(): Promise<Cuisine[]> {
-  return db.manyOrNone<Cuisine>(`
+export async function getAllCuisines(
+  limit: number,
+  offset: number,
+  sortColumn: string,
+  sortDirection: "ASC" | "DESC"
+): Promise<Cuisine[]> {
+  const query = `
     SELECT id, name
     FROM cuisines
-    ORDER BY id
-  `);
+    ORDER BY ${sortColumn} ${sortDirection}
+    LIMIT $1 OFFSET $2
+  `;
+
+  return db.manyOrNone<Cuisine>(query, [limit, offset]);
 }
 
 export async function getCuisineById(id: number): Promise<Cuisine | null> {
@@ -48,4 +56,17 @@ export async function deleteCuisine(id: number): Promise<boolean> {
     [id]
   );
   return result.rowCount > 0;
+}
+
+export async function getCuisineByNameCaseInsensitive(
+  name: string
+): Promise<Cuisine | null> {
+  return db.oneOrNone<Cuisine>(
+    `
+    SELECT id, name
+    FROM cuisines
+    WHERE LOWER(name) = LOWER($1)
+    `,
+    [name]
+  );
 }

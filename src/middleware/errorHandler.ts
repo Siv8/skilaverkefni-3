@@ -8,10 +8,22 @@ export function errorHandler(
 ) {
   console.error(err);
 
-  const status = err.status || 500;
-  const message = err.message || "Internal server error";
+   if (err.code === "ECONNREFUSED" || err.code === "57P01") {
+    return res.status(503).json({
+      error: "Database connection failed",
+      message: "Please try again later",
+    });
+  }
 
-  res.status(status).json({
-    error: message,
+  const status = err.status || 500;
+  if (status === 500) {
+    return res.status(500).json({
+      error: "Internal server error",
+      message: "Something went wrong",
+    });
+  }
+
+ res.status(status).json({
+    error: err.message || "Unknown error",
   });
 }

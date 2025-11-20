@@ -30,9 +30,13 @@ export interface RecipeUpdateInput {
   cuisine_id?: number;
 }
 
-export async function getAllRecipes(): Promise<Recipe[]> {
-  return db.manyOrNone<Recipe>(
-    `
+export async function getAllRecipes(
+  limit: number,
+  offset: number,
+  sortColumn: string,
+  sortDirection: "ASC" | "DESC"
+): Promise<Recipe[]> {
+  const query = `
     SELECT
       r.id,
       r.title,
@@ -45,9 +49,11 @@ export async function getAllRecipes(): Promise<Recipe[]> {
       c.name AS cuisine_name
     FROM recipes r
     JOIN cuisines c ON r.cuisine_id = c.id
-    ORDER BY r.id
-    `
-  );
+    ORDER BY ${sortColumn} ${sortDirection}
+    LIMIT $1 OFFSET $2
+  `;
+
+  return db.manyOrNone<Recipe>(query, [limit, offset]);
 }
 
 export async function getRecipeById(id: number): Promise<Recipe | null> {
@@ -176,10 +182,13 @@ export async function deleteRecipe(id: number): Promise<boolean> {
 }
 
 export async function getRecipesByCuisineId(
-  cuisineId: number
+  cuisineId: number,
+  limit: number,
+  offset: number,
+  sortColumn: string,
+  sortDirection: "ASC" | "DESC"
 ): Promise<Recipe[]> {
-  return db.manyOrNone<Recipe>(
-    `
+  const sql = `
     SELECT
       r.id,
       r.title,
@@ -193,16 +202,23 @@ export async function getRecipesByCuisineId(
     FROM recipes r
     JOIN cuisines c ON r.cuisine_id = c.id
     WHERE r.cuisine_id = $1
-    ORDER BY r.id
-    `,
-    [cuisineId]
-  );
+    ORDER BY ${sortColumn} ${sortDirection}
+    LIMIT $2 OFFSET $3
+  `;
+
+  return db.manyOrNone<Recipe>(sql, [cuisineId, limit, offset]);
 }
 
-export async function searchRecipes(query: string): Promise<Recipe[]> {
+export async function searchRecipes(
+  query: string,
+  limit: number,
+  offset: number,
+  sortColumn: string,
+  sortDirection: "ASC" | "DESC"
+): Promise<Recipe[]> {
   const q = `%${query}%`;
-  return db.manyOrNone<Recipe>(
-    `
+
+  const sql = `
     SELECT
       r.id,
       r.title,
@@ -219,10 +235,11 @@ export async function searchRecipes(query: string): Promise<Recipe[]> {
       r.title ILIKE $1
       OR r.description ILIKE $1
       OR c.name ILIKE $1
-    ORDER BY r.id
-    `,
-    [q]
-  );
+    ORDER BY ${sortColumn} ${sortDirection}
+    LIMIT $2 OFFSET $3
+  `;
+
+  return db.manyOrNone<Recipe>(sql, [q, limit, offset]);
 }
 
 export interface RecipeCuisine {

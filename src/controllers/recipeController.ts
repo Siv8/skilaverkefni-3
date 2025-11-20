@@ -9,15 +9,63 @@ export async function getRecipes(
   try {
     const q = req.query.q as string | undefined;
 
-    if (q && q.trim() === "") {
+    
+    const pageRaw = req.query.page as string | undefined;
+    const limitRaw = req.query.limit as string | undefined;
+
+    const page = pageRaw ? Number(pageRaw) : 1;
+    const limit = limitRaw ? Number(limitRaw) : 10;
+
+    if (!Number.isInteger(page) || page < 1) {
+      return res.status(400).json({ error: "Invalid page number" });
+    }
+
+    if (!Number.isInteger(limit) || limit < 1) {
+      return res.status(400).json({ error: "Invalid limit value" });
+    }
+
+    const safeLimit = Math.min(limit, 100);
+    const offset = (page - 1) * safeLimit;
+
+   
+    const sortRaw = (req.query.sort as string | undefined) || "id";
+    const orderRaw = (req.query.order as string | undefined) || "asc";
+
+    const sort = sortRaw.toLowerCase();
+    const order: "ASC" | "DESC" =
+      orderRaw.toLowerCase() === "desc" ? "DESC" : "ASC";
+
+    const allowedSort: Record<string, string> = {
+      id: "r.id",
+      title: "r.title",
+      rating: "r.rating",
+      created_at: "r.created_at",
+      cook_time_minutes: "r.cook_time_minutes",
+    };
+
+    const sortColumn = allowedSort[sort] ?? allowedSort.id;
+
+    
+    if (typeof q === "string" && q.trim() === "") {
       return res.status(400).json({ error: "Search query is required" });
     }
 
     if (q) {
-      const recipes = await recipeModel.searchRecipes(q);
+      const recipes = await recipeModel.searchRecipes(
+        q,
+        safeLimit,
+        offset,
+        sortColumn,
+        order
+      );
       return res.json({ recipes });
     } else {
-      const recipes = await recipeModel.getAllRecipes();
+      const recipes = await recipeModel.getAllRecipes(
+        safeLimit,
+        offset,
+        sortColumn,
+        order
+      );
       return res.json(recipes);
     }
   } catch (err) {
